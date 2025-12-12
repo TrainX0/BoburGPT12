@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>BoburGPT — мобильный чат (сжатие изображений)</title>
+<style>
+:root{
+  --bg:#071029; --card:#071526; --accent1:#06b6d4; --accent2:#7c3aed;
+  --muted:#9fb0c8; --text:#eef6fb; --glass: rgba(255,255,255,0.03);
+}
+html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;}
+body{background:linear-gradient(180deg,#041022,var(--bg));display:flex;align-items:center;justify-content:center;padding:12px;color:var(--text)}
+.container{width:100%;max-width:420px;height:98vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);box-shadow:0 20px 60px rgba(2,6,23,.7)}
+header{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid rgba(255,255,255,0.02)}
+.logo{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#021221;font-size:20px;box-shadow:0 8px 22px rgba(124,58,237,0.12)}
+.h1{display:flex;flex-direction:column}
+.h1 .title{font-size:18px;font-weight:700}
+.h1 .sub{font-size:12px;color:var(--muted);margin-top:4px}
+
+.chat{flex:1;padding:12px;overflow:auto;display:flex;flex-direction:column;gap:12px;background:
+  radial-gradient(600px 300px at 10% 0%, rgba(124,58,237,0.03), transparent),
+  radial-gradient(500px 250px at 90% 100%, rgba(6,182,212,0.02), transparent)}
+.note{font-size:13px;color:var(--muted);text-align:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.01)}
+.msg{max-width:82%;padding:10px 12px;border-radius:14px;line-height:1.4;word-break:break-word}
+.msg.bot{align-self:flex-start;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.02);color:var(--text)}
+.msg.user{align-self:flex-end;background:linear-gradient(180deg,#0ea5a5,#06b6d4);color:#021221}
+.meta{font-size:11px;color:var(--muted);margin-bottom:6px}
+.thumb{max-width:220px;border-radius:10px;margin-top:8px;border:1px solid rgba(255,255,255,0.03)}
+
+.footer{padding:12px;border-top:1px solid rgba(255,255,255,0.02);display:flex;gap:8px;align-items:center}
+.input{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border:1px solid rgba(255,255,255,0.03);padding:10px 12px;border-radius:12px;color:var(--text);outline:none;font-size:15px}
+.controls{display:flex;gap:8px;align-items:center}
+.btn{background:linear-gradient(90deg,var(--accent1),var(--accent2));border:none;color:#021221;padding:10px 12px;border-radius:12px;font-weight:700}
+.icon{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:8px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.footer-note{padding:8px 12px;border-top:1px solid rgba(255,255,255,0.01);font-size:12px;color:var(--muted)}
+.warning{background:#3b1212;color:#ffdede;padding:10px;border-left:4px solid #ff6b6b;border-radius:8px;font-size:13px}
+@media (max-width:380px){ .logo{width:48px;height:48px} .msg{max-width:90%} }
+</style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="BoburGPT mobile chat">
+    <header>
+      <div class="logo">B</div>
+      <div class="h1">
+        <div class="title">BoburGPT</div>
+        <div class="sub">Мобильный чат — поддержка фото (сжатие автоматически)</div>
+      </div>
+    </header>
+
+    <main id="chat" class="chat" aria-live="polite">
+      <div class="note">Нажмите иконку фото, чтобы прикрепить изображение. После отправки изображение автоматически сжимается перед загрузкой.</div>
+    </main>
+
+    <div class="footer">
+      <input id="input" class="input" type="text" placeholder="Напишите сообщение..." aria-label="Сообщение" />
+      <div class="controls">
+        <label for="file" class="icon" title="Прикрепить фото" style="cursor:pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 19V7a2 2 0 0 0-2-2h-3l-2-2H10L8 5H5a2 2 0 0 0-2 2v12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+        <input id="file" type="file" accept="image/*" style="display:none" />
+
+        <button id="send" class="btn">Отправить</button>
+      </div>
+    </div>
+
+    <div class="footer-note">
+    
+    </div>
+  </div>
+
+<script>
+/*
+  ВСТАВЬТЕ СВОЙ КЛЮЧ ЗДЕСЬ:
+  const OPENAI_API_KEY = 'sk-REPLACE_WITH_YOUR_KEY';
+*/
+const OPENAI_API_KEY = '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'; // <<< Замените на ваш ключ
+const MODEL = 'gpt-4o-mini'; // или другая доступная в вашем аккаунте
+
+// Параметры сжатия (можно настроить)
+const MAX_SIDE_INITIAL = 768;   // начальный максимум пикселей по большей стороне
+const MAX_SIDE_MIN = 512;       // минимальный размер по большей стороне при агрессивном сжатии
+const START_QUALITY = 0.80;     // начальное качество JPEG
+const MIN_QUALITY = 0.30;       // минимальное качество JPEG
+const MAX_BASE64_BYTES = 200000; // целевой максимум размера base64 (символы) — регулируем по опыту
+
+// UI refs
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const fileInput = document.getElementById('file');
+
+let attachedFile = null;
+
+fileInput.addEventListener('change', (e) => {
+  attachedFile = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+  if (attachedFile) appendSystem(`Файл прикреплён: ${attachedFile.name} (${Math.round(attachedFile.size/1024)} KB)`);
+  else appendSystem('Файл удалён');
+});
+
+function appendSystem(text) {
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.innerText = text;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function appendMessage(who, text, imageUrl = null) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + (who === 'user' ? 'user' : 'bot');
+  if (who === 'bot') {
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerText = 'BoburGPT';
+    el.appendChild(meta);
+  }
+  const p = document.createElement('div');
+  p.innerText = text;
+  el.appendChild(p);
+
+  if (imageUrl) {
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.src = imageUrl;
+    el.appendChild(img);
+  }
+
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function replaceLastBot(text) {
+  const bots = chat.querySelectorAll('.msg.bot');
+  const last = bots[bots.length - 1];
+  if (last) {
+    const content = last.querySelector('div:last-child');
+    if (content) content.innerText = text;
+    else last.appendChild(document.createElement('div')).innerText = text;
+  } else {
+    appendMessage('bot', text);
+  }
+}
+
+// Resize + compress image to dataURL, using iterative reduction strategy
+async function compressImageFileToDataUrl(file) {
+  if (!file.type.startsWith('image/')) throw new Error('Неверный тип файла');
+
+  // Helper: create Image from file blob/url
+  const loadImage = (blobUrl) => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = (e) => rej(new Error('Ошибка загрузки изображения'));
+    img.src = blobUrl;
+    // for CORS-safe local files this is fine; if using remote URL, ensure CORS allows canvas drawImage
+  });
+
+  // Helper: canvas -> dataURL JPEG (or original mime if png and want png)
+  const canvasToDataUrl = (canvas, mime, quality) => {
+    // prefer jpeg for compression when possible
+    if (mime === 'image/png') mime = 'image/jpeg';
+    return canvas.toDataURL(mime, quality);
+  };
+
+  const blobUrl = URL.createObjectURL(file);
+  const img = await loadImage(blobUrl);
+  URL.revokeObjectURL(blobUrl);
+
+  // Determine dimensions
+  const origW = img.naturalWidth;
+  const origH = img.naturalHeight;
+  let maxSide = MAX_SIDE_INITIAL;
+  let quality = START_QUALITY;
+
+  // Try iterative approach: reduce size/quality until base64 length below MAX_BASE64_BYTES or limits reached
+  for (let attempt = 0; attempt < 6; attempt++) {
+    // progressively reduce max side if attempts increase
+    const factor = Math.pow(0.85, attempt); // reduce by ~15% each attempt
+    const targetMaxSide = Math.max(Math.round(maxSide * factor), MAX_SIDE_MIN);
+
+    // compute target dimensions preserving aspect ratio
+    let targetW = origW;
+    let targetH = origH;
+    if (Math.max(origW, origH) > targetMaxSide) {
+      const ratio = targetMaxSide / Math.max(origW, origH);
+      targetW = Math.round(origW * ratio);
+      targetH = Math.round(origH * ratio);
+    }
+
+    // create canvas and draw
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    // draw with smoothing
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    // quality reduction schedule: reduce with attempts
+    const q = Math.max(MIN_QUALITY, quality - attempt * 0.12);
+
+    // use jpeg dataURL to compress
+    let dataUrl = canvasToDataUrl(canvas, file.type, q);
+    const size = dataUrl.length;
+
+    // If small enough, return
+    if (size <= MAX_BASE64_BYTES) {
+      return { dataUrl, width: targetW, height: targetH, size };
+    }
+
+    // Otherwise keep iterating — next attempt will reduce more
+  }
+
+  // final aggressive fallback: create single small thumbnail ~400px if still too big
+  const thumbCanvas = document.createElement('canvas');
+  const smallSide = 400;
+  const ratio2 = smallSide / Math.max(origW, origH);
+  thumbCanvas.width = Math.max(1, Math.round(origW * ratio2));
+  thumbCanvas.height = Math.max(1, Math.round(origH * ratio2));
+  const tctx = thumbCanvas.getContext('2d');
+  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingQuality = 'high';
+  tctx.drawImage(img, 0, 0, thumbCanvas.width, thumbCanvas.height);
+  const finalDataUrl = thumbCanvas.toDataURL('image/jpeg', MIN_QUALITY);
+  const finalSize = finalDataUrl.length;
+  if (finalSize <= MAX_BASE64_BYTES * 1.2) { // accept slightly bigger fallback
+    return { dataUrl: finalDataUrl, width: thumbCanvas.width, height: thumbCanvas.height, size: finalSize };
+  }
+
+  // give up
+  throw new Error('Не удалось уменьшить изображение до приемлемого размера. Попробуйте вручную уменьшить разрешение/качество исходного файла.');
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text && !attachedFile) return;
+
+  // show user message
+  appendMessage('user', text || '[изображение]', attachedFile ? URL.createObjectURL(attachedFile) : null);
+  input.value = '';
+
+  // placeholder bot
+  appendMessage('bot', 'BoburGPT думает...');
+
+  // prepare image if attached
+  let imageBase64 = null;
+  let imagePreviewUrl = null;
+  if (attachedFile) {
+    try {
+      const compressed = await compressImageFileToDataUrl(attachedFile);
+      imageBase64 = compressed.dataUrl; // data:<mime>;base64,...
+      imagePreviewUrl = imageBase64; // show compressed preview
+      appendSystem(`Изображение сжато: ${Math.round(compressed.size/1024)} KB — ${compressed.width}×${compressed.height}px`);
+    } catch (err) {
+      replaceLastBot('Ошибка обработки изображения: ' + err.message);
+      attachedFile = null;
+      fileInput.value = '';
+      return;
+    }
+  }
+
+  // Build messages for Chat API
+  const messages = [
+    { role: 'system', content: 'You are BoburGPT. Отвечай кратко и вежливо. Если есть изображение, используй его для ответа при наличии поддержки vision.' },
+    { role: 'user', content: text || '[пользователь отправил изображение]' }
+  ];
+  if (imageBase64) {
+    // Attach image as separate user message (text). For vision-enabled models this may be consumed.
+    messages.push({ role: 'user', content: `Attached image (base64): ${imageBase64}` });
+  }
+
+  // Call OpenAI Chat Completions endpoint
+  try {
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        max_tokens: 700,
+        temperature: 0.2
+      })
+    });
+
+    if (!resp.ok) {
+      // try to parse body for details
+      let bodyText = await resp.text();
+      try { bodyText = JSON.stringify(JSON.parse(bodyText), null, 2); } catch(e){}
+      replaceLastBot(`Ошибка OpenAI: ${resp.status} — ${bodyText}`);
+      return;
+    }
+
+    const json = await resp.json();
+    const reply = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.text ?? JSON.stringify(json);
+    // replace placeholder with actual reply and possibly include compressed image preview for user
+    replaceLastBot(reply);
+    if (imagePreviewUrl) {
+      appendMessage('bot', '(изображение использовано в ответе)', imagePreviewUrl);
+    }
+  } catch (err) {
+    replaceLastBot('Сетевая ошибка: ' + err.message);
+  } finally {
+    attachedFile = null;
+    fileInput.value = '';
+  }
+}
+
+sendBtn.addEventListener('click', sendMessage);
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
+
+// optional drag & drop support
+(function enableDragDrop(){
+  const app = document.querySelector('.container');
+  let over = false;
+  app.addEventListener('dragover', (e) => { e.preventDefault(); if (!over) { over = true; app.style.filter = 'brightness(1.02)'; } });
+  app.addEventListener('dragleave', (e) => { e.preventDefault(); over = false; app.style.filter = ''; });
+  app.addEventListener('drop', (e) => {
+    e.preventDefault(); over = false; app.style.filter = '';
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.type && f.type.startsWith('image/')) {
+      attachedFile = f;
+      appendSystem(`Файл прикреплён: ${f.name} (${Math.round(f.size/1024)} KB)`);
+    } else {
+      appendSystem('Сброшен не поддерживаемый файл');
+    }
+  });
+})();
+</script>
+</body>
+</html>
